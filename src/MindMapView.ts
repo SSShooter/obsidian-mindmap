@@ -2,6 +2,7 @@ import { ItemView, WorkspaceLeaf, TFile, Scope } from "obsidian";
 import MindElixir, { Options } from "mind-elixir";
 import { mindElixirToPlaintext } from "mind-elixir/plaintextConverter";
 import { parseMarkdown, parsePlaintext } from "./parser";
+import { createEmbedBeforeHooks, expandEmbedsInData, pruneExpandedEmbeds } from "./embeds";
 import { MindMapSettings } from "./settings";
 import { getMindElixirLocale, handleMindmapClick, processMarkdownContent, stripFrontmatter } from "./utils";
 import { downloadImage } from "@mind-elixir/export-mindmap";
@@ -21,6 +22,8 @@ export class MindMapView extends ItemView {
 	private isPlaintext: boolean = false;
 	/** Flag to prevent re-render loop when we write back to the file */
 	private isSavingFromMindmap: boolean = false;
+	/** Ids of summaries that came from embedded content (dropped on save). */
+	private embedSummaryIds: ReadonlySet<string> = new Set();
 	private arrowTimer: number | null = null;
 	private redrawFrame: number | null = null;
 
@@ -104,6 +107,7 @@ export class MindMapView extends ItemView {
 			toolBar: true,
 			keypress: true,
 			selectionContainer: "body",
+			before: createEmbedBeforeHooks(),
 			theme: isDark ? MindElixir.DARK_THEME : MindElixir.THEME,
 			markdown: (str) => {
 				return processMarkdownContent(
@@ -241,6 +245,13 @@ export class MindMapView extends ItemView {
 			);
 		}
 
+		if (this.settings.expandEmbeds) {
+			const info = await expandEmbedsInData(mindData, this.file.path);
+			this.embedSummaryIds = new Set(info.summaryIds);
+		} else {
+			this.embedSummaryIds = new Set();
+		}
+
 		// Enable or disable editing based on format
 		if (this.mind.editable !== this.isPlaintext) {
 			this.mind.editable = this.isPlaintext;
@@ -265,7 +276,12 @@ export class MindMapView extends ItemView {
 		if (!this.isPlaintext || !this.mind || !this.file) return;
 
 		try {
-			const mindData = this.mind.getData();
+			// Revert embed expansions so only the original `![[ref]]` lines
+			// are written back to the file.
+			const mindData = pruneExpandedEmbeds(
+				this.mind.getData(),
+				this.embedSummaryIds,
+			);
 			const plaintext = mindElixirToPlaintext(mindData);
 
 			// Set flag so our own file-modify event doesn't trigger re-render

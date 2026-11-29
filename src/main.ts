@@ -8,6 +8,7 @@ import {
 } from "./settings";
 import MindElixir, { Options } from "mind-elixir";
 import { parsePlaintext } from "./parser";
+import { expandEmbedsInData } from "./embeds";
 import "mind-elixir/style.css";
 import "./styles.css";
 import { handleMindmapClick, processMarkdownContent } from "./utils";
@@ -56,9 +57,12 @@ export default class MindMapPlugin extends Plugin {
 		// Register markdown code block processor for mindelixir blocks
 		this.registerMarkdownCodeBlockProcessor(
 			"mindelixir",
-			(source, el, ctx) => {
+			async (source, el, ctx) => {
 				// Parse plaintext content using mind-elixir's converter
 				const mindData = parsePlaintext(source, "Mind Map");
+				if (this.settings.expandEmbeds) {
+					await expandEmbedsInData(mindData, ctx.sourcePath);
+				}
 
 				// Create container for mind map
 				const container = el.createDiv({

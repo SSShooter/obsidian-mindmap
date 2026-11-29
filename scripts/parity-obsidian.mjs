@@ -214,6 +214,11 @@ const ALLOWED = [
 		reason:
 			"COMPLETENESS. Same early-`continue` path: list nodes produced under a heading also lacked `id` in the original.",
 	},
+	{
+		match: "<p>!<a class=\\\"internal-link\\\"",
+		reason:
+			"BUG FIX. The original `replaceObsidianLinks` matched the inner [[...]] of embeds `![[...]]`, mangling them into '!' + anchor. The migrated version uses a (?<!!) lookbehind so embed syntax survives the HTML pipeline and the embed-expansion pass can recognize it.",
+	},
 ];
 
 /** A case is explained when every one of its diff lines is covered by a rule. */

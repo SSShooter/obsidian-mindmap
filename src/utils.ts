@@ -76,6 +76,21 @@ export function parseImageSizeAndAlt(displayOrAlt: string): {
 	return { width, height, alt };
 }
 
+export const IMAGE_EXTENSIONS = new Set([
+	"png",
+	"jpg",
+	"jpeg",
+	"gif",
+	"bmp",
+	"svg",
+	"webp",
+	"avif",
+]);
+
+export function isImageExtension(ext: string | undefined): boolean {
+	return !!ext && IMAGE_EXTENSIONS.has(ext.toLowerCase());
+}
+
 export function replaceObsidianImageEmbeds(
 	htmlStr: string,
 	sourcePath?: string,
@@ -86,7 +101,9 @@ export function replaceObsidianImageEmbeds(
 		const app = getApp();
 		if (app && sourcePath && linkpath) {
 			const file = app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath);
-			if (file) {
+			// Only image embeds become <img> tags. Other embeds (notes, PDFs...)
+			// are left as `![[...]]` text for the embed expansion pass.
+			if (file && isImageExtension(file.extension)) {
 				const src = app.vault.getResourcePath(file);
 				let widthAttr = "";
 				let heightAttr = "";
@@ -106,7 +123,8 @@ export function replaceObsidianImageEmbeds(
 }
 
 export function replaceObsidianLinks(htmlStr: string): string {
-	return htmlStr.replace(/\[\[(.*?)\]\]/g, (_match: string, p1: string) => {
+	// Negative lookbehind: leave the inner [[...]] of embeds `![[...]]` intact.
+	return htmlStr.replace(/(?<!!)\[\[(.*?)\]\]/g, (_match: string, p1: string) => {
 		const display = p1?.includes("|") ? p1.split("|")[1] : p1;
 		const href = p1?.split("|")[0];
 		return `<a class="internal-link" data-href="${href}">${display}</a>`;
